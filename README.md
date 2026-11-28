@@ -102,6 +102,14 @@ minutes.
 ./scale_workers.sh --help
 ```
 
+The summary ends with the command for each count that differs from what runs now,
+ready to copy, for example:
+
+```
+To change to the suggested counts:
+    ./scale_workers.sh --web 16   # optional: only 1 from now
+```
+
 The bench is found automatically: `--bench PATH`, else the script's own folder, else
 the current folder or one of its parents, else `~/frappe-bench`.
 
@@ -274,6 +282,33 @@ bench doctor                             # workers and queues per site
 
 If the server starts swapping, go back down: `./scale_workers.sh 2` or
 `./scale_workers.sh --web 9`.
+
+## Updating
+
+Download the script again over the old one, from your bench folder:
+
+```bash
+cd ~/frappe-bench
+curl -fsSLO https://raw.githubusercontent.com/Tariquaf/erpnext-worker-sizer/main/scale_workers.sh
+chmod +x scale_workers.sh
+```
+
+GitHub caches that address for up to 5 minutes, so right after a change to this
+repository it can still give the previous version. To get the latest version at
+once, download it from the newest commit, which is never cached that way:
+
+```bash
+cd ~/frappe-bench
+sha=$(git ls-remote https://github.com/Tariquaf/erpnext-worker-sizer.git refs/heads/main | cut -f1)
+curl -fsSLo scale_workers.sh "https://raw.githubusercontent.com/Tariquaf/erpnext-worker-sizer/$sha/scale_workers.sh"
+chmod +x scale_workers.sh
+```
+
+If you changed the tunables at the top of the script, note your values first: the
+new file has the defaults.
+
+A suggestion that differs from what runs now by one or two workers is not a reason
+to change: the rules are estimates, and a change restarts workers or the website.
 
 ## License
 

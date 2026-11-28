@@ -180,6 +180,25 @@ echo "             suggested $web_suggested, now $current_web gunicorn workers"
     echo "Note: background_workers in the config is $conf_bg, but Supervisor runs $sup_bg."
 [ -n "$sup_web" ] && [ -n "$conf_web" ] && [ "$sup_web" != "$conf_web" ] && \
     echo "Note: gunicorn_workers in the config is $conf_web, but Supervisor runs $sup_web."
+
+# The command for each count that differs from what runs now
+script_cmd="$0"; [ "$script_cmd" = "scale_workers.sh" ] && script_cmd="./scale_workers.sh"
+hint() {  # current suggested command what
+    local gap=$(( $1 > $2 ? $1 - $2 : $2 - $1 ))
+    [ "$gap" -eq 0 ] && return 0
+    local note=""
+    [ "$gap" -eq 1 ] && note="   # optional: only 1 from now"
+    hints+="    $3$note"$'\n'
+}
+hints=""
+[[ "$current_bg" =~ ^[0-9]+$ ]] && hint "$current_bg" "$bg_suggested" "$script_cmd $bg_suggested"
+[[ "$current_web" =~ ^[0-9]+$ ]] && hint "$current_web" "$web_suggested" "$script_cmd --web $web_suggested"
+if [ -n "$hints" ]; then
+    echo "To change to the suggested counts:"
+    printf "%s" "$hints"
+else
+    echo "Both counts match the suggestions: nothing to change."
+fi
 [ "$check" -eq 1 ] && exit 0
 
 # ---- what to change ---------------------------------------------------------------
