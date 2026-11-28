@@ -17,7 +17,9 @@
 # worker's stopwaitsecs), so nothing changes while a background job is running.
 #
 # https://github.com/Tariquaf/erpnext-worker-sizer (MIT License)
-set -euo pipefail
+set -Eeuo pipefail
+# Never stop silently: name the line and command that failed.
+trap 'echo "scale_workers.sh: stopped at line $LINENO: $BASH_COMMAND (exit $?)" >&2' ERR
 
 # ---- tunables -------------------------------------------------------------------
 MIN_WORKERS=1
@@ -89,15 +91,19 @@ BENCH_CMD="$(command -v bench || true)"
 [ -z "$BENCH_CMD" ] && { echo "The bench command was not found." >&2; exit 2; }
 
 # ---- machine ----------------------------------------------------------------------
-cores=$(nproc)
+cores=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || grep -c ^processor /proc/cpuinfo)
 mem_kb=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
 
 # ---- database: on this server or elsewhere -------------------------------------
-local_ips=" $(hostname -I 2>/dev/null) 127.0.0.1 ::1 "
+# This machine's addresses: hostname -I where it exists, else ip(8)
+local_ips=" $( { hostname -I 2>/dev/null || ip -o addr show 2>/dev/null | awk '{sub(/\/.*/, "", $4); print $4}' || true; } | tr '\n' ' ') 127.0.0.1 ::1 "
+host_short="$(hostname 2>/dev/null || true)"; host_full="$(hostname -f 2>/dev/null || true)"
 is_local_host() {
     local host="$1" ip
-    case "$host" in localhost|127.*|::1|"$(hostname)"|"$(hostname -f 2>/dev/null)") return 0 ;; esac
-    for ip in $(getent ahosts "$host" 2>/dev/null | awk '{print $1}' | sort -u); do
+    case "$host" in localhost|127.*|::1) return 0 ;; esac
+    { [ -n "$host_short" ] && [ "$host" = "$host_short" ]; } && return 0
+    { [ -n "$host_full" ] && [ "$host" = "$host_full" ]; } && return 0
+    for ip in $( { getent ahosts "$host" 2>/dev/null || true; } | awk '{print $1}' | sort -u); do
         case "$ip" in 127.*|::1) return 0 ;; esac
         [[ "$local_ips" == *" $ip "* ]] && return 0
     done
@@ -109,7 +115,8 @@ while read -r site host port; do
     if is_local_host "$host"; then where="this server"; db_local=1; else where="another server"; db_remote=1; fi
     db_lines+="    $site: $host:$port ($where)"$'\n'
 done < <(read_conf db_hosts)
-db_rss_kb=$(ps -o rss= -C mariadbd,mysqld 2>/dev/null | awk '{s+=$1} END {print s+0}')
+# ps exits 1 when no such process runs (a database on another server): not an error
+db_rss_kb=$( { ps -o rss= -C mariadbd,mysqld 2>/dev/null || true; } | awk '{s+=$1} END {print s+0}')
 db_note=""
 [ "$db_local" -eq 1 ] && [ "$db_rss_kb" -eq 0 ] && db_note=" (but no mariadbd process is running here)"
 
@@ -174,7 +181,7 @@ if [ -n "$busy" ]; then
 fi
 
 if [ "$yes" -eq 0 ]; then
-    read -r -p "Change background workers from $current to $target? [y/N] " answer
+    read -r -p "Change background workers from $current to $target? [y/N] " answer || answer=""
     case "$answer" in y|Y|yes|YES) ;; *) echo "Nothing changed."; exit 0 ;; esac
 fi
 
