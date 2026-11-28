@@ -80,6 +80,11 @@ common = json.load(open("sites/common_site_config.json"))
 what = sys.argv[1]
 if what == "common":
     print(common.get(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else ""))
+elif what == "text_numbers":  # worker counts saved as text, e.g. "4" (bench set-config without -p)
+    for key in ("background_workers", "gunicorn_workers"):
+        value = common.get(key)
+        if isinstance(value, str) and value.strip().isdigit():
+            print(key, value.strip())
 elif what == "db_hosts":  # one line per site: site host port
     for path in sorted(glob.glob("sites/*/site_config.json")):
         try:
@@ -262,7 +267,14 @@ if [ "$yes" -eq 0 ]; then
     case "$answer" in y|Y|yes|YES) ;; *) echo "Nothing changed."; exit 0 ;; esac
 fi
 
-"$BENCH_CMD" set-config -g "$key" "$target"
+# -p saves a number: without it bench saves the text "N", and bench setup supervisor
+# then fails ("'<=' not supported between instances of 'str' and 'int'").
+"$BENCH_CMD" set-config -g -p "$key" "$target"
+while read -r text_key text_value; do  # repair a count an earlier run saved as text
+    [ -z "$text_key" ] && continue
+    echo "Saving $text_key ($text_value) as a number instead of text."
+    "$BENCH_CMD" set-config -g -p "$text_key" "$text_value"
+done < <(read_conf text_numbers)
 "$BENCH_CMD" setup supervisor --yes
 sudo supervisorctl reread
 sudo supervisorctl update   # restarts only the programs whose settings changed
