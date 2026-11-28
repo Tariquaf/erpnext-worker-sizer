@@ -1,7 +1,20 @@
-# erpnext-worker-sizer
+# erpnext-worker-sizer: scale ERPNext / Frappe background workers to your server
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![ERPNext](https://img.shields.io/badge/ERPNext-v14%20%7C%20v15%20%7C%20v16-0089FF)](https://erpnext.com)
+[![Frappe](https://img.shields.io/badge/Frappe-v14%20%7C%20v15%20%7C%20v16-0089FF)](https://frappe.io)
+[![Shell: bash](https://img.shields.io/badge/shell-bash-4EAA25)](scale_workers.sh)
+[![Tested on Ubuntu 24.04](https://img.shields.io/badge/tested-Ubuntu%2024.04-E95420)](#supported-systems-and-versions)
+
+**Increase (or reduce) the number of ERPNext / Frappe background workers safely,
+sized to your CPU cores, RAM and database location: one bash script for any
+production bench managed by Supervisor.**
 
 Size the background workers of a [Frappe](https://frappe.io) / [ERPNext](https://erpnext.com)
-bench to the server it runs on, in one command.
+bench to the server it runs on, in one command. Useful when ERPNext feels slow because
+background jobs queue up: slow **stock reposting** (Repost Item Valuation), long
+**data imports**, delayed **emails**, **reports** or **scheduled jobs**, or an RQ
+queue that never empties.
 
 Frappe runs a fixed number of background workers (`background_workers` in
 `common_site_config.json`, **1 by default**). Nothing raises that number when the
