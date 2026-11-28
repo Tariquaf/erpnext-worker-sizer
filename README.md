@@ -165,6 +165,38 @@ script warns when it is more than memory allows.
   template. If you edited that file by hand, those edits are replaced; that is true
   for every `bench setup supervisor`.
 
+## Which jobs it speeds up
+
+Every job Frappe and ERPNext put on their background queues, not just reposting.
+Frappe's short workers take the **short** and **default** queues; its long workers
+take **long**, **default** and **short**, so more workers mean more capacity on
+every queue:
+
+| Job | Queue |
+|---|---|
+| Prepared reports (heavy reports such as General Ledger, Stock Ledger and Stock Balance run in the background) | long |
+| Data Import | default |
+| Sending emails (email queue) | short; bulk sends on long |
+| Scheduled jobs (hourly, daily, ERPNext's maintenance tasks) | default; long for "Long" and "Maintenance" jobs |
+| Bulk updates, bulk submit or cancel from list views | short |
+| Stock reposting (Repost Item Valuation) | long, only with **Enable Parallel Reposting** (see below) |
+| Backups, PDF generation, webhooks, custom apps' jobs | various |
+
+What it doesn't change:
+
+- **A single job doesn't get faster.** More workers run more jobs at the same time,
+  so fewer wait in the queue; one slow report or one large import takes as long as
+  before.
+- **Reports opened in the browser** run in the web processes (gunicorn,
+  `gunicorn_workers`) unless they are prepared reports; this script doesn't change
+  those.
+- **Jobs that run one at a time by design** stay that way: ERPNext's hourly
+  sequential repost job, and jobs with a fixed job id (a Data Import never runs
+  twice at once).
+- **The database can become the limit.** With more jobs in parallel, a MariaDB on
+  the same server shares the same cores, which is why the script gives workers only
+  half the cores in that case.
+
 ## More workers and stock reposting
 
 ERPNext's hourly repost job works through the Repost Item Valuation queue one entry
