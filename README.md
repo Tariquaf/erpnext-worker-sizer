@@ -32,9 +32,29 @@ Current:    1 per queue (short and long)
 - `python3`, and `redis-cli` for the check for running jobs (without it the script
   warns and can't check).
 
-Tested with Frappe and ERPNext v16, bench 5.31, Supervisor 4.2, MariaDB 10.11 on
-Ubuntu 24.04. It only uses standard bench commands, so v14 and v15 benches should
-work too.
+## Supported systems and versions
+
+| | Tested | Expected to work | Not supported |
+|---|---|---|---|
+| **Linux** | Ubuntu 24.04 LTS | Ubuntu 22.04 / 20.04, Debian 11 / 12, other systemd-based distributions with Supervisor (Rocky, AlmaLinux, CentOS Stream) | macOS, Windows/WSL1, Alpine and other musl or BusyBox systems |
+| **Frappe / ERPNext** | v16 | v15, v14 | v13 and older (untested); Frappe Cloud and Docker images (workers are managed by the platform, not Supervisor) |
+| **bench CLI** | 5.31 | 5.x | versions without `bench setup supervisor --yes` |
+| **Database** | MariaDB 10.11 | MariaDB 10.6+, MySQL 8 (database location check only) | — |
+| **Process manager** | Supervisor 4.2 | Supervisor 3.3+ | systemd setups (`bench setup systemd`), `bench start` dev mode |
+
+"Expected to work" means the script relies only on what these provide, but it has
+not been run there. It needs:
+
+- `bash` 4 or later, GNU `coreutils` (`nproc`), `procps` (`ps -C`), `getent`,
+  `hostname -I`, `awk` and `find`: present on standard Ubuntu, Debian and RHEL-family
+  installs;
+- `/proc/meminfo` (Linux only);
+- `python3` (3.6 or later; any bench already has one);
+- `redis-cli` for the running-job check (installed with Redis on bench servers);
+- a bench whose `config/supervisor.conf` has Frappe's worker programs and honours
+  `background_workers` (bench 5.x, Frappe v14 and later).
+
+Results on other systems, working or not, are welcome as an issue.
 
 ## Install
 
